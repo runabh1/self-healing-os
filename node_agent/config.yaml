@@ -1,0 +1,41 @@
+# Node Agent Configuration
+# Copy this file and adjust for each VM node
+
+# Node identity (defaults to hostname if not set)
+node_id: "node1"
+
+# Telemetry collection
+collection_interval_sec: 1.0   # How often to collect metrics
+force_proc: false               # Set true to always use /proc fallback
+
+# ── Service filter (FIX 2) ─────────────────────────────────────────────────
+# List the process names you want to monitor.
+# Leave EMPTY ([]) to monitor all processes on the system (default).
+# Add real services you are running so the graph shows distinct service types:
+#
+# Common services to add (adjust for what's installed on your VM):
+#   sshd, nginx, apache2, mysqld, postgres, redis-server,
+#   systemd-resolved, systemd-networkd, python3, flask, gunicorn
+#
+# IMPORTANT: run this on the VM to see what names are available:
+#   ps -eo comm --no-headers | sort -u
+#
+tracked_services: []
+
+# Baseline training
+baseline_minutes: 2.0           # How long to collect quiet-state metrics (reduced from 10 for faster iteration)
+model_path: "/tmp/node_agent_baseline_node1.joblib"
+
+# Anomaly scoring
+anomaly_threshold: 0.6          # Score above this → is_anomalous = True
+
+# API server
+host: "0.0.0.0"
+port: 8000
+
+# Remediation safety
+dry_run: false                  # If true, log all remediations but don't execute
+allowed_actions:
+  - restart
+  - throttle
+  - rollback

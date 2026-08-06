@@ -1,0 +1,42 @@
+# Aggregator Configuration
+
+# Registered node agents
+nodes:
+  - node_id: "node1"
+    url: "http://192.168.56.101:8000"
+  - node_id: "node2"
+    url: "http://192.168.56.102:8000"
+  - node_id: "node3"
+    url: "http://192.168.56.103:8000"
+
+# Polling
+poll_interval_sec: 1.5
+http_timeout_sec: 5.0
+
+# Analysis loop
+analysis_interval_sec: 2.0
+anomaly_threshold: 0.5         # score above this triggers incident detection
+
+# ── Incident detection (FIX 3) ──────────────────────────────────────────────
+# Minimum number of DISTINCT anomalous nodes required before creating an incident.
+# Set to 2: with only 1 anomalous node, causal inference (PC + Granger) cannot
+# determine directionality — you need at least two correlated time series.
+# Previously this was 1, causing an incident for every single anomalous process
+# (explained the "115 naive restarts" contradiction in the dashboard).
+min_anomalous_for_incident: 2
+
+# Causal engine
+causal_alpha: 0.05             # significance level for independence tests
+max_granger_lag: 4             # max lags to test in Granger causality
+min_samples: 20                # min time steps needed for causal analysis
+
+# Remediation
+dry_run: false                 # set true to log without executing (safe default)
+incident_cooldown_sec: 30      # don't create new incident within this window
+
+# Counterfactual validation
+validation_check_interval_sec: 5.0
+
+# API server
+host: "0.0.0.0"
+port: 9000

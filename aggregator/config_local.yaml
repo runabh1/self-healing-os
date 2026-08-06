@@ -1,0 +1,39 @@
+# Aggregator Configuration — LOCAL SIMULATOR
+# Targets local_node_sim.py which runs on 127.0.0.1:18000-18002.
+# Use this file for local demos:
+#   python aggregator/main.py --config aggregator/config_local.yaml
+
+nodes:
+  - node_id: "node1"
+    url: "http://127.0.0.1:18000"
+  - node_id: "node2"
+    url: "http://127.0.0.1:18001"
+  - node_id: "node3"
+    url: "http://127.0.0.1:18002"
+
+# Polling
+poll_interval_sec: 1.5
+http_timeout_sec: 5.0
+
+# Analysis loop
+analysis_interval_sec: 2.0
+anomaly_threshold: 0.5
+
+# Incident detection (FIX 3)
+min_anomalous_for_incident: 2
+
+# Causal engine
+causal_alpha: 0.05
+max_granger_lag: 4
+min_samples: 20
+
+# Remediation
+dry_run: false
+incident_cooldown_sec: 30
+
+# Counterfactual validation
+validation_check_interval_sec: 5.0
+
+# API server
+host: "127.0.0.1"
+port: 9000

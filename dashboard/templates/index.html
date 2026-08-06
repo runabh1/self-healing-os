@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <!-- Unregister any stale service workers (e.g. from Road SOS PWA) -->
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(regs => {
+        regs.forEach(r => { r.unregister(); console.log('SW unregistered:', r.scope); });
+        if (regs.length) location.reload(true);
+      });
+    }
+  </script>
+  <!-- Aggregator URL injected by Flask so JS doesn't hardcode localhost:9000 -->
+  <meta name="aggregator-url" content="{{ aggregator_url }}" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Causal Self-Healing OS — Live Dashboard</title>
+  <meta name="description" content="Real-time causal root-cause analysis and auto-remediation dashboard for Linux services. Powered by eBPF telemetry, PC-algorithm, and Granger causality." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <!-- ─── TOP BAR ─────────────────────────────────────────────── -->
+  <header class="topbar" id="topbar">
+    <div class="topbar__brand">
+      <div class="topbar__logo">
+        <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+          <circle cx="14" cy="14" r="12" stroke="url(#grad1)" stroke-width="2"/>
+          <circle cx="14" cy="14" r="5" fill="url(#grad1)"/>
+          <line x1="14" y1="2" x2="14" y2="8" stroke="url(#grad1)" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="14" y1="20" x2="14" y2="26" stroke="url(#grad1)" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="2" y1="14" x2="8" y2="14" stroke="url(#grad1)" stroke-width="1.5" stroke-linecap="round"/>
+          <line x1="20" y1="14" x2="26" y2="14" stroke="url(#grad1)" stroke-width="1.5" stroke-linecap="round"/>
+          <defs>
+            <linearGradient id="grad1" x1="0" y1="0" x2="28" y2="28">
+              <stop offset="0%" stop-color="#6366f1"/>
+              <stop offset="100%" stop-color="#06b6d4"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <div>
+        <div class="topbar__title">Causal Self-Healing OS</div>
+        <div class="topbar__subtitle">eBPF · Causal AI · Auto-Remediation</div>
+      </div>
+    </div>
+
+    <div class="topbar__center">
+      <!-- Mode Toggle -->
+      <div class="mode-toggle" id="modeToggle" title="Toggle healing mode">
+        <button class="mode-btn mode-btn--active" id="btnNaive" onclick="setMode('naive')">
+          🔴 Naive Mode
+        </button>
+        <button class="mode-btn" id="btnCausal" onclick="setMode('causal')">
+          🧠 Causal Mode
+        </button>
+      </div>
+    </div>
+
+    <div class="topbar__right">
+      <!-- Key metrics -->
+      <div class="metric-pill" title="Unnecessary restarts avoided vs naive mode">
+        <span class="metric-pill__icon">⚡</span>
+        <span class="metric-pill__label">Restarts Avoided</span>
+        <span class="metric-pill__value" id="restartsAvoided">0</span>
+      </div>
+      <div class="metric-pill metric-pill--incident" id="incidentPill" title="Active incidents">
+        <span class="metric-pill__icon">🔥</span>
+        <span class="metric-pill__label">Active Incidents</span>
+        <span class="metric-pill__value" id="activeIncidents">0</span>
+      </div>
+      <!-- Connection status -->
+      <div class="conn-status" id="connStatus">
+        <span class="conn-dot conn-dot--connecting" id="connDot"></span>
+        <span class="conn-label" id="connLabel">Connecting...</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ─── MAIN LAYOUT ──────────────────────────────────────────── -->
+  <main class="app-grid" id="appGrid">
+
+    <!-- LEFT: Cluster monitor overview -->
+    <section class="panel panel--overview" id="overviewPanel" aria-label="Cluster monitor overview">
+      <div class="panel__header">
+        <div class="panel__header-left">
+          <h1 class="panel__title">Cluster Monitor</h1>
+          <div class="panel__subtitle">Live anomaly and remediation summary from the aggregator.</div>
+        </div>
+        <div class="panel__controls">
+          <div class="range-toggle" id="timeRangeControls">
+            <button class="range-btn range-btn--active" data-range="1h" onclick="setTimeRange('1h')">Last 1h</button>
+            <button class="range-btn" data-range="24h" onclick="setTimeRange('24h')">Last 24h</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-container" id="statsContainer">
+        <div class="stat-strip" id="clusterStatsStrip">
+          <div class="stat-card">Loading metrics…</div>
+        </div>
+
+        <div class="status-summary-row" id="statusSummaryRow"></div>
+      </div>
+
+      <!-- GRAPH VISUALIZATION -->
+      <div class="graph-section">
+        <div class="graph-header">
+          <h2 class="graph-title">Causal Dependency Graph</h2>
+          <p class="graph-subtitle">Force-directed view of anomalous processes and their dependencies</p>
+        </div>
+        <div class="graph-container" id="graphContainer">
+          <svg id="graphSvg" width="100%" height="100%"></svg>
+        </div>
+      </div>
+
+      <div class="chart-panel">
+        <div class="chart-panel__header">
+          <div>
+            <h2 class="chart-panel__title">Anomaly score trend</h2>
+            <p class="chart-panel__subtitle">Recent anomaly behavior for the top active processes.</p>
+          </div>
+          <div class="chart-legend" id="chartLegend"></div>
+        </div>
+        <canvas id="anomalyChart"></canvas>
+      </div>
+    </section>
+
+    <!-- RIGHT COLUMN -->
+    <aside class="right-column" id="rightColumn">
+
+      <!-- RIGHT TOP: Incident Timeline -->
+      <section class="panel panel--timeline" id="timelinePanel" aria-label="Incident timeline">
+        <div class="panel__header">
+          <h2 class="panel__title">Incident Timeline</h2>
+          <div class="panel__controls">
+            <span class="badge" id="incidentCount">0 incidents</span>
+            <button class="icon-btn" id="btnClearTimeline" title="Clear history" onclick="clearTimeline()">🗑</button>
+          </div>
+        </div>
+        <div class="timeline-container" id="timelineContainer">
+          <div class="timeline-empty" id="timelineEmpty">
+            <div class="timeline-empty__icon">📊</div>
+            <div>No incidents yet</div>
+            <div class="timeline-empty__hint">Inject a fault to see causal analysis</div>
+          </div>
+          <div id="timelineList" class="timeline-list" style="display:none"></div>
+        </div>
+      </section>
+
+      <!-- RIGHT BOTTOM: Explainability Panel -->
+      <section class="panel panel--explain" id="explainPanel" aria-label="Node detail panel">
+        <div class="panel__header">
+          <h2 class="panel__title">Node Details</h2>
+          <div class="panel__controls">
+            <span class="explain-node-label" id="explainNodeLabel">Click a node</span>
+          </div>
+        </div>
+        <div class="explain-content" id="explainContent">
+          <div class="explain-placeholder" id="explainPlaceholder">
+            <div class="explain-placeholder__icon">🧩</div>
+            <div>Click a node on the graph to inspect the process, host, metrics and anomaly details.</div>
+          </div>
+          <div id="explainDetails" class="explain-details" style="display:none"></div>
+          <div id="explainChartContainer" style="display:none">
+            <div class="explain-score-row" id="explainScoreRow"></div>
+            <svg id="explainSvg" width="100%" height="180"></svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- Naive vs Causal comparison bar -->
+      <section class="panel panel--comparison" id="comparisonPanel" aria-label="Mode comparison">
+        <div class="panel__header">
+          <h2 class="panel__title">Naive vs Causal</h2>
+        </div>
+        <div class="comparison-grid" id="comparisonGrid">
+          <div class="comparison-stat">
+            <div class="comparison-stat__value" id="naiveRestarts">0</div>
+            <div class="comparison-stat__label">Naive restarts<br/><small>(would restart ALL)</small></div>
+          </div>
+          <div class="comparison-stat comparison-stat--saved">
+            <div class="comparison-stat__value" id="savedRestarts">0</div>
+            <div class="comparison-stat__label">Saved ⚡<br/><small>(unnecessary avoided)</small></div>
+          </div>
+          <div class="comparison-stat">
+            <div class="comparison-stat__value" id="causalRestarts">0</div>
+            <div class="comparison-stat__label">Causal restarts<br/><small>(root cause only)</small></div>
+          </div>
+          <div class="comparison-stat comparison-stat--accuracy">
+            <div class="comparison-stat__value" id="diagAccuracy">—</div>
+            <div class="comparison-stat__label">Validation<br/><small>(confirmed vs miss)</small></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ─── FAULT INJECTOR PANEL ──────────────────────────────── -->
+      <section class="panel panel--injector" id="injectorPanel" aria-label="Fault injector">
+        <div class="panel__header">
+          <h2 class="panel__title">⚡ Fault Injector</h2>
+          <div class="panel__controls">
+            <span class="badge badge--injector" id="injectorBadge">Ready</span>
+          </div>
+        </div>
+
+        <!-- Node status rings -->
+        <div class="injector-nodes" id="injectorNodes">
+          <div class="inj-node" id="injNode-node1" data-node="node1">
+            <div class="inj-node__ring" id="injRing-node1"></div>
+            <span class="inj-node__label">node1</span>
+            <span class="inj-node__fault" id="injFault-node1">—</span>
+          </div>
+          <div class="inj-node" id="injNode-node2" data-node="node2">
+            <div class="inj-node__ring" id="injRing-node2"></div>
+            <span class="inj-node__label">node2</span>
+            <span class="inj-node__fault" id="injFault-node2">—</span>
+          </div>
+          <div class="inj-node" id="injNode-node3" data-node="node3">
+            <div class="inj-node__ring" id="injRing-node3"></div>
+            <span class="inj-node__label">node3</span>
+            <span class="inj-node__fault" id="injFault-node3">—</span>
+          </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="injector-controls">
+          <!-- Target node -->
+          <div class="inj-row">
+            <label class="inj-label">Target Node</label>
+            <div class="inj-segmented" id="injNodePicker">
+              <button class="inj-seg inj-seg--active" data-val="node1" onclick="FaultInjector.setNode('node1')">node1</button>
+              <button class="inj-seg" data-val="node2" onclick="FaultInjector.setNode('node2')">node2</button>
+              <button class="inj-seg" data-val="node3" onclick="FaultInjector.setNode('node3')">node3</button>
+            </div>
+          </div>
+
+          <!-- Fault type -->
+          <div class="inj-row">
+            <label class="inj-label">Fault Type</label>
+            <div class="inj-fault-grid" id="injFaultPicker">
+              <button class="inj-fault-btn" data-val="memory_leak" onclick="FaultInjector.setFault('memory_leak')" title="Steady RSS growth, simulates memory leak">
+                <span class="inj-fault-icon">🧠</span>
+                <span>Memory Leak</span>
+              </button>
+              <button class="inj-fault-btn" data-val="fd_exhaustion" onclick="FaultInjector.setFault('fd_exhaustion')" title="File descriptor exhaustion">
+                <span class="inj-fault-icon">📂</span>
+                <span>FD Exhaust</span>
+              </button>
+              <button class="inj-fault-btn" data-val="cpu_spike" onclick="FaultInjector.setFault('cpu_spike')" title="CPU runaway spike">
+                <span class="inj-fault-icon">🔥</span>
+                <span>CPU Spike</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Duration slider -->
+          <div class="inj-row">
+            <label class="inj-label">Duration <span id="injDurLabel">60s</span></label>
+            <input type="range" class="inj-slider" id="injDuration"
+                   min="30" max="180" step="30" value="60"
+                   oninput="FaultInjector.setDuration(this.value)"/>
+            <div class="inj-slider-ticks">
+              <span>30s</span><span>60s</span><span>90s</span><span>120s</span><span>150s</span><span>180s</span>
+            </div>
+          </div>
+
+          <!-- Action buttons -->
+          <div class="inj-actions">
+            <button class="inj-btn inj-btn--inject" id="injBtnInject" onclick="FaultInjector.inject()">
+              <span>⚡ Inject Fault</span>
+            </button>
+            <button class="inj-btn inj-btn--stop" id="injBtnStop" onclick="FaultInjector.stop()" disabled>
+              <span>⏹ Stop</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Event feed -->
+        <div class="inj-feed-header">
+          <span class="inj-feed-title">Live Events</span>
+          <button class="inj-feed-clear" onclick="FaultInjector.clearFeed()">Clear</button>
+        </div>
+        <div class="inj-feed" id="injFeed">
+          <div class="inj-feed-empty">No events yet — inject a fault to begin.</div>
+        </div>
+      </section>
+
+    </aside>
+  </main>
+
+  <!-- ─── INCIDENT DETAIL MODAL ───────────────────────────────── -->
+  <div class="modal-backdrop" id="modalBackdrop" onclick="closeModal()" style="display:none"></div>
+  <div class="modal" id="incidentModal" role="dialog" aria-modal="true" style="display:none">
+    <div class="modal__header">
+      <h3 class="modal__title" id="modalTitle">Incident Details</h3>
+      <button class="modal__close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal__body" id="modalBody"></div>
+  </div>
+
+  <!-- ─── TOAST CONTAINER ─────────────────────────────────────── -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <!-- ─── SCRIPTS ─────────────────────────────────────────────── -->
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="/static/js/explainability.js"></script>
+  <script src="/static/js/timeline.js"></script>
+  <script src="/static/js/fault-injector.js"></script>
+  <script src="/static/js/main.js"></script>
+</body>
+</html>
