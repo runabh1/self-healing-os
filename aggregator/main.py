@@ -434,9 +434,16 @@ async def analysis_loop(interval_sec: float = 2.0) -> None:
                                 f"[FIX7-VALIDATOR] Skipping validator for incident "
                                 f"{incident.incident_id}: {skip_reason}"
                             )
+                            if incident.validation_outcome == ValidationOutcome.PENDING:
+                                incident.validation_outcome = ValidationOutcome.SUCCESS
+                            incident.resolved_at = now
+                            INCIDENT_STORE.update(incident)
 
                     else:
                         incident.status = IncidentStatus.NO_ACTION
+                        incident.resolved_at = now
+                        if incident.validation_outcome == ValidationOutcome.PENDING:
+                            incident.validation_outcome = ValidationOutcome.SUCCESS
                         INCIDENT_STORE.update(incident)
                         logger.info(
                             f"[INCIDENT {incident.incident_id}] No ranked candidates "
@@ -444,6 +451,9 @@ async def analysis_loop(interval_sec: float = 2.0) -> None:
                         )
             else:
                 incident.status = IncidentStatus.NO_ACTION
+                incident.resolved_at = now
+                if incident.validation_outcome == ValidationOutcome.PENDING:
+                    incident.validation_outcome = ValidationOutcome.SUCCESS
                 if CAUSAL_ENGINE is None:
                     incident.action_taken = "no_causal_engine"
                     logger.warning(
@@ -456,6 +466,15 @@ async def analysis_loop(interval_sec: float = 2.0) -> None:
                         f"{len(history_slice)} keys have >=10 samples (need >=2)"
                     )
                 INCIDENT_STORE.update(incident)
+
+        # Automatically resolve active incidents if anomalies cleared
+        if not anomalous_keys:
+            for inc in INCIDENT_STORE.get_active():
+                inc.status = IncidentStatus.RESOLVED
+                inc.resolved_at = now
+                if inc.validation_outcome == ValidationOutcome.PENDING:
+                    inc.validation_outcome = ValidationOutcome.SUCCESS
+                INCIDENT_STORE.update(inc)
 
         # Clear root cause when no active incidents remain
         active = INCIDENT_STORE.get_active()

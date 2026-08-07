@@ -73,8 +73,8 @@ l = []
 def stop(s, f): sys.exit(0)
 signal.signal(signal.SIGTERM, stop)
 while True:
-    l.append('A' * 1024 * 512)  # 512KB per tick
-    time.sleep(0.2)
+    l.append('A' * 1024 * 1024 * 5)  # 5MB per tick
+    time.sleep(0.05)
 """,
     "fd_exhaustion": """
 import time, signal, sys, os
@@ -86,24 +86,24 @@ def stop(s, f):
     sys.exit(0)
 signal.signal(signal.SIGTERM, stop)
 while True:
-    try: fds.append(os.open('/dev/null', os.O_RDONLY))
-    except OSError: time.sleep(1)
+    for _ in range(100):
+        try: fds.append(os.open('/dev/null', os.O_RDONLY))
+        except OSError: pass
     time.sleep(0.05)
 """,
     "cpu_spike": """
-import time, signal, sys, multiprocessing
-procs = []
+import time, signal, sys, threading
+running = True
 def stop(s, f):
-    for p in procs: p.terminate()
+    global running
+    running = False
     sys.exit(0)
 signal.signal(signal.SIGTERM, stop)
 def spin():
-    while True: pass
-for _ in range(2):
-    p = multiprocessing.Process(target=spin)
-    p.start()
-    procs.append(p)
-time.sleep(3600)
+    while running: pass
+threads = [threading.Thread(target=spin, daemon=True) for _ in range(4)]
+for t in threads: t.start()
+while running: time.sleep(1)
 """,
 }
 
