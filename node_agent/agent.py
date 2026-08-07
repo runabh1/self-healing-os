@@ -260,7 +260,7 @@ def main() -> None:
         logger.warning(f"Config {args.config} not found — using defaults")
         CONFIG = {}
 
-    NODE_ID = CONFIG.get("node_id", "node0")
+    NODE_ID = os.environ.get("NODE_ID") or CONFIG.get("node_id", "node0")
     interval = CONFIG.get("collection_interval_sec", 1.0)
     baseline_min = CONFIG.get("baseline_minutes", 2.0)
     threshold = CONFIG.get("anomaly_threshold", 0.6)

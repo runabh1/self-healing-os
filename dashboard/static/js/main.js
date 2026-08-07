@@ -13,10 +13,15 @@
 'use strict';
 
 // ── Config ─────────────────────────────────────────────────────
-// Read aggregator URL from meta tag set by Flask (avoids hardcoding localhost:9000)
+// Proxy REST requests through Flask dashboard (/api), avoiding CORS/cross-port issues
+const API_BASE   = '/api';
+
+// For WebSocket, dynamically derive target from meta tag or window hostname
 const _aggMeta   = document.querySelector('meta[name="aggregator-url"]');
-const _aggHttp   = _aggMeta ? _aggMeta.content : `http://${window.location.hostname}:9000`;
-const API_BASE   = _aggHttp;
+let _aggHttp     = _aggMeta && _aggMeta.content ? _aggMeta.content : `http://${window.location.hostname}:9000`;
+if (_aggHttp.includes('localhost') || _aggHttp.includes('127.0.0.1')) {
+  _aggHttp = _aggHttp.replace('localhost', window.location.hostname).replace('127.0.0.1', window.location.hostname);
+}
 const WS_URL     = _aggHttp.replace(/^http/, 'ws') + '/live';
 const RECONNECT_MS = 3000;
 const POLL_MS      = 2000;  // fallback polling if WS unavailable

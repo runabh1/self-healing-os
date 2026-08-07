@@ -569,8 +569,34 @@ async def startup_event():
 
 
 def load_config(path: str) -> dict:
-    with open(path) as f:
-        return yaml.safe_load(f) or {}
+    for env_path in [Path(".env"), Path(__file__).parent.parent / ".env"]:
+        if env_path.exists():
+            with open(env_path) as f:
+                for line in f:
+                    line = line.strip()
+                    if line and not line.startswith("#") and "=" in line:
+                        k, v = line.split("=", 1)
+                        os.environ.setdefault(k.strip(), v.strip().strip("'\""))
+            break
+
+    config = {}
+    if Path(path).exists():
+        with open(path) as f:
+            config = yaml.safe_load(f) or {}
+
+    # Override node list from environment variables if present
+    env_nodes = []
+    for i in (1, 2, 3):
+        nid = os.environ.get(f"NODE{i}_ID")
+        nhost = os.environ.get(f"NODE{i}_HOST")
+        nport = os.environ.get(f"NODE{i}_PORT", "8000")
+        if nid and nhost:
+            env_nodes.append({"node_id": nid, "url": f"http://{nhost}:{nport}"})
+
+    if env_nodes:
+        config["nodes"] = env_nodes
+
+    return config
 
 
 def main() -> None:

@@ -27,13 +27,42 @@ app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
 app.jinja_env.auto_reload = True
 app.jinja_env.cache.clear()
 
-AGGREGATOR_URL = "http://localhost:9000"
+import os
 
-# Real VM SSH configuration
+def _load_env_file():
+    for env_path in [Path(".env"), Path(__file__).parent.parent / ".env"]:
+        if env_path.exists():
+            with open(env_path) as f:
+                for line in f:
+                    line = line.strip()
+                    if line and not line.startswith("#") and "=" in line:
+                        k, v = line.split("=", 1)
+                        os.environ.setdefault(k.strip(), v.strip().strip("'\""))
+            break
+
+_load_env_file()
+
+AGGREGATOR_URL = os.environ.get("AGGREGATOR_URL") or f"http://{os.environ.get('MAIN_HOST', 'localhost')}:{os.environ.get('AGGREGATOR_PORT', '9000')}"
+
+default_user = os.environ.get("SSH_USER", "mili")
+default_pass = os.environ.get("SSH_PASS", "legion")
+
 VM_SSH_CONFIG = {
-    "node1": {"host": "192.168.175.141", "user": "mili", "password": "legion"},
-    "node2": {"host": "192.168.175.142", "user": "mili", "password": "legion"},
-    "node3": {"host": "192.168.175.143", "user": "mili", "password": "legion"},
+    os.environ.get("NODE1_ID", "node1"): {
+        "host": os.environ.get("NODE1_HOST", "192.168.175.141"),
+        "user": os.environ.get("NODE1_USER") or default_user,
+        "password": os.environ.get("NODE1_PASS") or default_pass,
+    },
+    os.environ.get("NODE2_ID", "node2"): {
+        "host": os.environ.get("NODE2_HOST", "192.168.175.142"),
+        "user": os.environ.get("NODE2_USER") or default_user,
+        "password": os.environ.get("NODE2_PASS") or default_pass,
+    },
+    os.environ.get("NODE3_ID", "node3"): {
+        "host": os.environ.get("NODE3_HOST", "192.168.175.143"),
+        "user": os.environ.get("NODE3_USER") or default_user,
+        "password": os.environ.get("NODE3_PASS") or default_pass,
+    },
 }
 
 # Fault injection scripts that run on the VM
