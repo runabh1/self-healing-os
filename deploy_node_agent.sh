@@ -8,6 +8,12 @@ VMS=("192.168.175.141" "192.168.175.142" "192.168.175.143")
 NODE_IDS=("node1" "node2" "node3")
 SRC="/home/mili/self-healing-os/node_agent"
 
+if [ ! -d "$SRC" ]; then
+    echo "ERROR: Source directory does not exist:"
+    echo "  $SRC"
+    exit 1
+fi
+
 # Install sshpass if missing
 if ! command -v sshpass &>/dev/null; then
     sudo apt-get install -y sshpass 2>/dev/null || true

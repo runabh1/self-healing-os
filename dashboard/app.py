@@ -31,9 +31,9 @@ AGGREGATOR_URL = "http://localhost:9000"
 
 # Real VM SSH configuration
 VM_SSH_CONFIG = {
-    "node1": {"host": "192.168.56.101", "user": "arunabh", "password": "Runabh1"},
-    "node2": {"host": "192.168.56.102", "user": "arunabh", "password": "Runabh1"},
-    "node3": {"host": "192.168.56.103", "user": "arunabh", "password": "Runabh1"},
+    "node1": {"host": "192.168.175.141", "user": "mili", "password": "legion"},
+    "node2": {"host": "192.168.175.142", "user": "mili", "password": "legion"},
+    "node3": {"host": "192.168.175.143", "user": "mili", "password": "legion"},
 }
 
 # Fault injection scripts that run on the VM
