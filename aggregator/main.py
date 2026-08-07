@@ -52,7 +52,7 @@ from aggregator.poller import NodePoller
 from aggregator.remediation.dispatcher import HIGH_THRESHOLD, MED_THRESHOLD, RemediationDispatcher
 from aggregator.remediation.ranker import RootCauseRanker
 from aggregator.remediation.validator import CounterfactualValidator
-from aggregator.store.incident_store import AnomalyEntry, Incident, IncidentStatus, IncidentStore
+from aggregator.store.incident_store import AnomalyEntry, Incident, IncidentStatus, IncidentStore, ValidationOutcome
 
 logging.basicConfig(
     level=logging.INFO,
