@@ -6,7 +6,7 @@ PASS="legion"
 USER="mili"
 VMS=("192.168.175.141" "192.168.175.142" "192.168.175.143")
 NODE_IDS=("node1" "node2" "node3")
-SRC="/home/mili/self-healing-os/node-agent"
+SRC="/home/mili/self-healing-os/node_agent"
 
 # Install sshpass if missing
 if ! command -v sshpass &>/dev/null; then
