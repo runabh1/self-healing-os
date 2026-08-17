@@ -27,13 +27,42 @@ app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 0
 app.jinja_env.auto_reload = True
 app.jinja_env.cache.clear()
 
-AGGREGATOR_URL = "http://localhost:9000"
+import os
 
-# Real VM SSH configuration
+def _load_env_file():
+    for env_path in [Path(".env"), Path(__file__).parent.parent / ".env"]:
+        if env_path.exists():
+            with open(env_path) as f:
+                for line in f:
+                    line = line.strip()
+                    if line and not line.startswith("#") and "=" in line:
+                        k, v = line.split("=", 1)
+                        os.environ.setdefault(k.strip(), v.strip().strip("'\""))
+            break
+
+_load_env_file()
+
+AGGREGATOR_URL = os.environ.get("AGGREGATOR_URL") or f"http://{os.environ.get('MAIN_HOST', 'localhost')}:{os.environ.get('AGGREGATOR_PORT', '9000')}"
+
+default_user = os.environ.get("SSH_USER", "mili")
+default_pass = os.environ.get("SSH_PASS", "legion")
+
 VM_SSH_CONFIG = {
-    "node1": {"host": "192.168.56.101", "user": "arunabh", "password": "Runabh1"},
-    "node2": {"host": "192.168.56.102", "user": "arunabh", "password": "Runabh1"},
-    "node3": {"host": "192.168.56.103", "user": "arunabh", "password": "Runabh1"},
+    os.environ.get("NODE1_ID", "node1"): {
+        "host": os.environ.get("NODE1_HOST", "192.168.175.141"),
+        "user": os.environ.get("NODE1_USER") or default_user,
+        "password": os.environ.get("NODE1_PASS") or default_pass,
+    },
+    os.environ.get("NODE2_ID", "node2"): {
+        "host": os.environ.get("NODE2_HOST", "192.168.175.142"),
+        "user": os.environ.get("NODE2_USER") or default_user,
+        "password": os.environ.get("NODE2_PASS") or default_pass,
+    },
+    os.environ.get("NODE3_ID", "node3"): {
+        "host": os.environ.get("NODE3_HOST", "192.168.175.143"),
+        "user": os.environ.get("NODE3_USER") or default_user,
+        "password": os.environ.get("NODE3_PASS") or default_pass,
+    },
 }
 
 # Fault injection scripts that run on the VM
@@ -44,8 +73,8 @@ l = []
 def stop(s, f): sys.exit(0)
 signal.signal(signal.SIGTERM, stop)
 while True:
-    l.append('A' * 1024 * 512)  # 512KB per tick
-    time.sleep(0.2)
+    l.append('A' * 1024 * 1024 * 5)  # 5MB per tick
+    time.sleep(0.05)
 """,
     "fd_exhaustion": """
 import time, signal, sys, os
@@ -57,24 +86,24 @@ def stop(s, f):
     sys.exit(0)
 signal.signal(signal.SIGTERM, stop)
 while True:
-    try: fds.append(os.open('/dev/null', os.O_RDONLY))
-    except OSError: time.sleep(1)
+    for _ in range(100):
+        try: fds.append(os.open('/dev/null', os.O_RDONLY))
+        except OSError: pass
     time.sleep(0.05)
 """,
     "cpu_spike": """
-import time, signal, sys, multiprocessing
-procs = []
+import time, signal, sys, threading
+running = True
 def stop(s, f):
-    for p in procs: p.terminate()
+    global running
+    running = False
     sys.exit(0)
 signal.signal(signal.SIGTERM, stop)
 def spin():
-    while True: pass
-for _ in range(2):
-    p = multiprocessing.Process(target=spin)
-    p.start()
-    procs.append(p)
-time.sleep(3600)
+    while running: pass
+threads = [threading.Thread(target=spin, daemon=True) for _ in range(4)]
+for t in threads: t.start()
+while running: time.sleep(1)
 """,
 }
 

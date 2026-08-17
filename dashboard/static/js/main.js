@@ -13,10 +13,15 @@
 'use strict';
 
 // ── Config ─────────────────────────────────────────────────────
-// Read aggregator URL from meta tag set by Flask (avoids hardcoding localhost:9000)
+// Proxy REST requests through Flask dashboard (/api), avoiding CORS/cross-port issues
+const API_BASE   = '/api';
+
+// For WebSocket, dynamically derive target from meta tag or window hostname
 const _aggMeta   = document.querySelector('meta[name="aggregator-url"]');
-const _aggHttp   = _aggMeta ? _aggMeta.content : `http://${window.location.hostname}:9000`;
-const API_BASE   = _aggHttp;
+let _aggHttp     = _aggMeta && _aggMeta.content ? _aggMeta.content : `http://${window.location.hostname}:9000`;
+if (_aggHttp.includes('localhost') || _aggHttp.includes('127.0.0.1')) {
+  _aggHttp = _aggHttp.replace('localhost', window.location.hostname).replace('127.0.0.1', window.location.hostname);
+}
 const WS_URL     = _aggHttp.replace(/^http/, 'ws') + '/live';
 const RECONNECT_MS = 3000;
 const POLL_MS      = 2000;  // fallback polling if WS unavailable
@@ -202,6 +207,16 @@ function renderClusterStatsStrip(graphData, incidentData) {
   `;
 }
 
+const SUMMARY_ICONS = {
+  server: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="8" rx="2" ry="2"></rect><rect x="2" y="14" width="20" height="8" rx="2" ry="2"></rect><line x1="6" y1="6" x2="6.01" y2="6"></line><line x1="6" y1="18" x2="6.01" y2="18"></line></svg>`,
+  check: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>`,
+  zap: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>`,
+  alert: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`,
+  flame: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 3.5z"></path></svg>`,
+  target: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><circle cx="12" cy="12" r="6"></circle><circle cx="12" cy="12" r="2"></circle></svg>`,
+  siren: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v4M4.93 10.93l-2.83-2.83M19.07 10.93l2.83-2.83M12 14a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM6 18h12M4 22h16"></path></svg>`
+};
+
 function renderStatusSummary(graphData, incidentData) {
   const row = document.getElementById('statusSummaryRow');
   if (!row) return;
@@ -216,20 +231,20 @@ function renderStatusSummary(graphData, incidentData) {
   const activeIncidents = incidentData?.incidents?.filter(i => ACTIVE_STATUSES_2.includes(i.status)).length || 0;
 
   row.innerHTML = `
-    ${summaryCard('Total Nodes', totalNodes, '🧩', 'blue')}
-    ${summaryCard('Online', totalNodes, '✅', 'green')}
-    ${summaryCard('Predicted Risk', predictedRisk, '⚡', 'amber')}
-    ${summaryCard('Elevated', elevated, '⚠️', 'orange')}
-    ${summaryCard('Anomalous', anomalous, '🔥', 'red')}
-    ${summaryCard('Root Cause', rootCause, '📌', 'purple')}
-    ${summaryCard('Active Incidents', activeIncidents, '🚨', 'red')}
+    ${summaryCard('Total Nodes', totalNodes, SUMMARY_ICONS.server, 'blue')}
+    ${summaryCard('Online', totalNodes, SUMMARY_ICONS.check, 'green')}
+    ${summaryCard('Predicted Risk', predictedRisk, SUMMARY_ICONS.zap, 'amber')}
+    ${summaryCard('Elevated', elevated, SUMMARY_ICONS.alert, 'orange')}
+    ${summaryCard('Anomalous', anomalous, SUMMARY_ICONS.flame, 'red')}
+    ${summaryCard('Root Cause', rootCause, SUMMARY_ICONS.target, 'purple')}
+    ${summaryCard('Active Incidents', activeIncidents, SUMMARY_ICONS.siren, 'red')}
   `;
 }
 
-function summaryCard(label, value, icon, tone) {
+function summaryCard(label, value, iconSvg, tone) {
   return `
     <div class="status-summary-card status-summary-card--${tone}">
-      <div class="summary-icon">${icon}</div>
+      <div class="summary-icon">${iconSvg}</div>
       <div class="summary-value">${value}</div>
       <div class="summary-label">${label}</div>
     </div>
